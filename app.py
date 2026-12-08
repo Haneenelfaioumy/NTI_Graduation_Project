@@ -1,4 +1,6 @@
 import streamlit as st
+from utils.predict import load_model, predict_image
+from PIL import Image
 
 # Page Configuration
 st.set_page_config(
@@ -10,6 +12,15 @@ st.set_page_config(
 # Initialize Application Navigation
 if "current_page" not in st.session_state:
     st.session_state.current_page = "welcome"
+
+# Load Custom CNN Model
+@st.cache_resource
+def get_custom_cnn():
+    model, label_map, checkpoint, device = load_model()
+    return model, label_map, checkpoint, device
+
+
+custom_model, custom_label_map, custom_checkpoint, custom_device = get_custom_cnn()
 
 # Custom CSS
 st.markdown("""
@@ -96,6 +107,23 @@ st.markdown("""
     color: white !important;
     transform: translateY(-2px);
     box-shadow: 0 5px 15px rgba(18, 59, 86, 0.25);
+}
+
+/* Prediction Results Styling */
+.prediction-results {
+    background-color: #FFFFFF;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #DCE5EA;
+    color: #1F2937 !important;
+}
+
+.prediction-results h2,
+.prediction-results h3,
+.prediction-results p,
+.prediction-results span,
+.prediction-results strong {
+    color: #1F2937 !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -357,10 +385,108 @@ elif st.session_state.current_page == "analysis":
             if uploaded_file is None:
                 st.warning("Please upload an image first.")
 
+            elif selected_model == "Custom CNN":
+
+                try:
+                    # Read the uploaded image
+                    image = Image.open(uploaded_file).convert("RGB")
+
+                    # Display uploaded image
+                    st.image(image, caption="Uploaded Image", width=300)
+
+                    # Make prediction
+                    result = predict_image(
+                        image,
+                        custom_model,
+                        custom_label_map,
+                        custom_checkpoint,
+                        custom_device
+                    )
+                    # Store prediction results in session state
+                    st.session_state["prediction_result"] = result
+                    st.session_state["selected_model"] = selected_model
+
+                    # Display prediction results
+                    st.success("Analysis Completed Successfully!")
+
+                    st.markdown("""
+                    <div style="
+                        background-color: #FFFFFF;
+                        padding: 22px;
+                        border-radius: 15px;
+                        border: 1px solid #CBD5E1;
+                        margin-top: 15px;
+                        color: #111827;
+                    ">
+                        <h2 style="color: #123B56; margin-bottom: 15px;">
+                            Prediction Results
+                        </h2>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        st.markdown(f"""
+                        <div style="
+                            background-color: #FFFFFF;
+                            padding: 20px;
+                            border-radius: 12px;
+                            border: 1px solid #CBD5E1;
+                            color: #111827;
+                        ">
+                            <p style="color: #374151; font-weight: bold;">
+                                Predicted Class
+                            </p>
+                            <h2 style="color: #123B56;">{result["predicted_class"]}</h2>
+                            <p style="color: #111827;">
+                                {result["predicted_name"]}
+                            </p>
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                    with col2:
+                        st.markdown(f"""
+                        <div style="
+                            background-color: #FFFFFF;
+                            padding: 20px;
+                            border-radius: 12px;
+                            border: 1px solid #CBD5E1;
+                            color: #111827;
+                        ">
+                            <p style="color: #374151; font-weight: bold;">
+                                Model Confidence
+                            </p>
+                            <h2 style="color: #0F766E;">
+                                {result["confidence"]:.2f}%
+                            </h2>
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                    st.markdown("""
+                    <div style="
+                        background-color: #FFF7ED;
+                        padding: 15px;
+                        border-radius: 10px;
+                        border-left: 5px solid #EA580C;
+                        margin-top: 15px;
+                        color: #7C2D12;
+                    ">
+                        <strong>Educational Disclaimer</strong>
+                        <p style="color: #7C2D12; margin-bottom: 0;">
+                            This application is designed for educational and research
+                            purposes only. It is not a medical diagnostic tool.
+                        </p>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+
+                except Exception as e:
+                    st.error(f"Prediction Error: {e}")
+
             else:
                 st.info(
-                    f"You selected {selected_model}. "
-                    "Model integration is coming soon!"
+                    f"{selected_model} integration is coming soon!"
                 )
 
         # Results Section
@@ -371,39 +497,78 @@ elif st.session_state.current_page == "analysis":
             unsafe_allow_html=True
         )
 
-                # Prediction Results Layout
-        col1, col2, col3 = st.columns(3)
+        # Check if prediction results are available
+        if "prediction_result" in st.session_state:
 
-        with col1:
+            result = st.session_state["prediction_result"]
+            current_model = st.session_state["selected_model"]
+
+            col1, col2, col3 = st.columns(3)
+
+            with col1:
+                st.markdown(f"""
+                <div style="background:#E0F2FE; padding:20px;
+                            border-radius:15px; text-align:center;
+                            border:1px solid #BAE6FD; min-height:125px;">
+                    <h4 style="color:#164E63;">Predicted Class</h4>
+                    <h3 style="color:#0F766E;">{result["predicted_class"]}</h3>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with col2:
+                st.markdown(f"""
+                <div style="background:#E0F2FE; padding:20px;
+                            border-radius:15px; text-align:center;
+                            border:1px solid #BAE6FD; min-height:125px;">
+                    <h4 style="color:#164E63;">Confidence Score</h4>
+                    <h3 style="color:#0F766E;">{result["confidence"]:.2f}%</h3>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with col3:
+                st.markdown(f"""
+                <div style="background:#E0F2FE; padding:20px;
+                            border-radius:15px; text-align:center;
+                            border:1px solid #BAE6FD; min-height:125px;">
+                    <h4 style="color:#164E63;">Selected Model</h4>
+                    <h3 style="color:#0F766E;">{current_model}</h3>
+                </div>
+                """, unsafe_allow_html=True)
+
             st.markdown("""
-            <div style="background:#E0F2FE; padding:20px;
-                        border-radius:15px; text-align:center;">
-                <h4 style="color:#164E63;">Predicted Class</h4>
-                <h3 style="color:#0F766E;">Waiting for Model</h3>
+            <div style="
+                background-color: #FFFFFF;
+                padding: 15px 20px;
+                border-radius: 12px;
+                border: 1px solid #CBD5E1;
+                border-left: 5px solid #267D91;
+                margin-top: 18px;
+                color: #111827;
+            ">
+                <p style="
+                    color: #111827;
+                    font-size: 15px;
+                    font-weight: 600;
+                    margin: 0;
+                ">
+                    Results are generated by the selected AI model
+                    for educational and research purposes only.
+                </p>
             </div>
             """, unsafe_allow_html=True)
 
-        with col2:
-            st.markdown("""
-            <div style="background:#E0F2FE; padding:20px;
-                        border-radius:15px; text-align:center;">
-                <h4 style="color:#164E63;">Confidence Score</h4>
-                <h3 style="color:#0F766E;">-- %</h3>
-            </div>
-            """, unsafe_allow_html=True)
+        else:
 
-        with col3:
-            st.markdown(f"""
-            <div style="background:#E0F2FE; padding:20px;
-                        border-radius:15px; text-align:center;">
-                <h4 style="color:#164E63;">Selected Model</h4>
-                <h3 style="color:#0F766E;">{selected_model}</h3>
-            </div>
-            """, unsafe_allow_html=True)
+            col1, col2, col3 = st.columns(3)
 
-        st.caption(
-            "Prediction values will be displayed after trained model integration."
-        )
+            with col1:
+                st.info("Predicted Class: Waiting for Model")
+
+            with col2:
+                st.info("Confidence Score: -- %")
+
+            with col3:
+                st.info(f"Selected Model: {selected_model}")
 
     elif analysis_mode == "Compare All Models":
         st.markdown(
