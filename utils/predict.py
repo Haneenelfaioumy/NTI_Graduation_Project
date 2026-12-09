@@ -184,7 +184,7 @@ CLASS_DETAILS = {
 
 
 def load_tensorflow_models():
-    """Load the trained VGG16, MobileNetV2 and DenseNet121 models."""
+    """Load the trained VGG16, ResNet50, EfficientNetB0, InceptionV3, MobileNetV2 and DenseNet121 models."""
 
     project_dir = Path(__file__).resolve().parents[1]
     models_dir = project_dir / "models"
@@ -193,13 +193,15 @@ def load_tensorflow_models():
     mobilenet_path = models_dir / "mobilenet_v2_full_best.keras"
     densenet_path = models_dir / "densenet121_full_best_fixed.keras"
     resnet50_path = models_dir / "resnet50_scratch.keras"
+    efficientnet_path = models_dir / "efficientnet_b0_final.keras"
 
     vgg16_model = tf.keras.models.load_model(vgg16_path, compile=False)
     mobilenet_model = tf.keras.models.load_model(mobilenet_path, compile=False)
     densenet_model = tf.keras.models.load_model(densenet_path, compile=False)
     resnet50_model = tf.keras.models.load_model(resnet50_path, compile=False)
+    efficientnet_model = tf.keras.models.load_model(efficientnet_path, compile=False)
 
-    return vgg16_model, mobilenet_model, densenet_model, resnet50_model
+    return vgg16_model, mobilenet_model, densenet_model, resnet50_model, efficientnet_model
 
 
 def load_tensorflow_model(model_name):
@@ -212,7 +214,8 @@ def load_tensorflow_model(model_name):
         "VGG16": models_dir / "vgg16_scratch.keras",
         "ResNet50": models_dir / "resnet50_scratch.keras",
         "MobileNetV2": models_dir / "mobilenet_v2_full_best.keras",
-        "DenseNet121": models_dir / "densenet121_full_best_fixed.keras"
+        "DenseNet121": models_dir / "densenet121_full_best_fixed.keras",
+        "EfficientNetB0": models_dir / "efficientnet_b0_final.keras",
     }
 
     if model_name not in model_paths:
@@ -255,6 +258,11 @@ def predict_tensorflow_image(image, model, model_name):
 
     elif model_name == "DenseNet121":
         image_tensor = tf.keras.applications.densenet.preprocess_input(
+            image_tensor
+        )
+
+    elif model_name == "EfficientNetB0":
+        image_tensor = tf.keras.applications.efficientnet.preprocess_input(
             image_tensor
         )
 

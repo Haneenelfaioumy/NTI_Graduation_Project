@@ -399,7 +399,14 @@ elif st.session_state.current_page == "analysis":
             if uploaded_file is None:
                 st.warning("Please upload an image first.")
 
-            elif selected_model in ["Custom CNN", "VGG16", "ResNet50", "MobileNetV2", "DenseNet121"]:
+            elif selected_model in [
+                "Custom CNN",
+                "VGG16",
+                "ResNet50",
+                "MobileNetV2",
+                "DenseNet121",
+                "EfficientNetB0"
+            ]:
 
                 try:
                     # Read the uploaded image
@@ -623,12 +630,12 @@ elif st.session_state.current_page == "analysis":
             "VGG16",
             "ResNet50",
             "MobileNetV2",
-            "DenseNet121"
+            "DenseNet121",
+            "EfficientNetB0"
         ]
 
         # Models that are not integrated yet
         coming_soon_models = [ 
-            "EfficientNetB0",
             "InceptionV3"
         ]
 
