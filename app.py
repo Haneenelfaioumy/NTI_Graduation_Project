@@ -384,7 +384,9 @@ elif st.session_state.current_page == "analysis":
                 "VGG16",
                 "ResNet50",
                 "MobileNetV2",
-                "DenseNet121"
+                "DenseNet121",
+                "EfficientNetB0",
+                "InceptionV3"
             ],
             label_visibility="collapsed"
         )
@@ -520,7 +522,8 @@ elif st.session_state.current_page == "analysis":
             
             else:
                 st.info(
-                    f"{selected_model} integration is coming soon!"
+                    f"🚧 {selected_model} is not integrated yet. "
+                    "Please wait until the trained model files are available."
                 )
 
         # Results Section
@@ -625,7 +628,9 @@ elif st.session_state.current_page == "analysis":
             "VGG16",
             "ResNet50",
             "MobileNetV2",
-            "DenseNet121"
+            "DenseNet121",
+            "EfficientNetB0",
+            "InceptionV3"
         ]
 
         for model in models:
@@ -650,10 +655,12 @@ elif st.session_state.current_page == "analysis":
         if st.button("🔍 Compare Models", use_container_width=True):
             if uploaded_file is None:
                 st.warning("Please upload an image first.")
+
             else:
                 st.info(
-                    "Model comparison will be available "
-                    "after connecting the trained models."
+                    "🚧 Model comparison is currently under development. "
+                    "All seven trained models will be available here "
+                    "once their integration is completed."
                 )
 
 
