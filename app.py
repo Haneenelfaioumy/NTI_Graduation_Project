@@ -1,5 +1,10 @@
 import streamlit as st
-from utils.predict import load_model, predict_image
+from utils.predict import (
+    load_model,
+    predict_image,
+    load_tensorflow_models,
+    predict_tensorflow_image
+)
 from PIL import Image
 
 # Page Configuration
@@ -19,8 +24,14 @@ def get_custom_cnn():
     model, label_map, checkpoint, device = load_model()
     return model, label_map, checkpoint, device
 
-
 custom_model, custom_label_map, custom_checkpoint, custom_device = get_custom_cnn()
+
+# Load TensorFlow Models
+@st.cache_resource
+def get_tensorflow_models():
+    mobilenet, densenet = load_tensorflow_models()
+    return mobilenet, densenet
+
 
 # Custom CSS
 st.markdown("""
@@ -319,9 +330,8 @@ elif st.session_state.current_page == "analysis":
         )
 
         st.info(
-            "Your image is ready for analysis. "
-            "Model integration will be available after the trained models "
-            "are delivered by the team."
+             "Your image is ready for analysis. "
+            "Choose your preferred Deep Learning model below."
         )
 
 
@@ -385,7 +395,7 @@ elif st.session_state.current_page == "analysis":
             if uploaded_file is None:
                 st.warning("Please upload an image first.")
 
-            elif selected_model == "Custom CNN":
+            elif selected_model in ["Custom CNN", "MobileNetV2", "DenseNet121"]:
 
                 try:
                     # Read the uploaded image
@@ -394,14 +404,30 @@ elif st.session_state.current_page == "analysis":
                     # Display uploaded image
                     st.image(image, caption="Uploaded Image", width=300)
 
-                    # Make prediction
-                    result = predict_image(
-                        image,
-                        custom_model,
-                        custom_label_map,
-                        custom_checkpoint,
-                        custom_device
-                    )
+                    # Make prediction based on selected model
+                    if selected_model == "Custom CNN":
+
+                        result = predict_image(
+                            image,
+                            custom_model,
+                            custom_label_map,
+                            custom_checkpoint,
+                            custom_device
+                        )
+
+                    else:
+                        mobilenet, densenet = get_tensorflow_models()
+
+                        if selected_model == "MobileNetV2":
+                            model = mobilenet
+                        else:
+                            model = densenet
+
+                        result = predict_tensorflow_image(
+                            image,
+                            model,
+                            selected_model
+                        )
                     # Store prediction results in session state
                     st.session_state["prediction_result"] = result
                     st.session_state["selected_model"] = selected_model
@@ -412,10 +438,10 @@ elif st.session_state.current_page == "analysis":
                     st.markdown("""
                     <div style="
                         background-color: #FFFFFF;
-                        padding: 22px;
+                        padding: 30px;
                         border-radius: 15px;
                         border: 1px solid #CBD5E1;
-                        margin-top: 15px;
+                        margin: 15px;
                         color: #111827;
                     ">
                         <h2 style="color: #123B56; margin-bottom: 15px;">
@@ -429,35 +455,42 @@ elif st.session_state.current_page == "analysis":
                     with col1:
                         st.markdown(f"""
                         <div style="
-                            background-color: #FFFFFF;
-                            padding: 20px;
-                            border-radius: 12px;
-                            border: 1px solid #CBD5E1;
+                            background-color: #EAF6FF;
+                            padding: 24px;
+                            border: 1px solid #BFDBFE;
+                            height: 250px;
+                            box-sizing: border-box;
+                            border-radius: 12px;  
                             color: #111827;
+                            display: flex;
+                            flex-direction: column;
+                            justify-content: flex-start;
                         ">
-                            <p style="color: #374151; font-weight: bold;">
-                                Predicted Class
-                            </p>
-                            <h2 style="color: #123B56;">{result["predicted_class"]}</h2>
-                            <p style="color: #111827;">
-                                {result["predicted_name"]}
-                            </p>
+                            <p style="color: #374151; font-weight: bold; font-size: 18px;">Predicted Class</p>
+                            <h2 style="color: #123B56; font-size: 36px; margin: 12px 0;">{result["predicted_class"]}</h2>
+                            <p style="color: #111827; font-weight: bold; font-size: 19px;">{result["predicted_name"]}</p>
+                            <p style="color: #374151; font-size: 17px;">{result["predicted_name_ar"]}</p>
                         </div>
                         """, unsafe_allow_html=True)
 
                     with col2:
                         st.markdown(f"""
                         <div style="
-                            background-color: #FFFFFF;
-                            padding: 20px;
+                            background-color: #EAF6FF;
+                            padding: 24px;
+                            border: 1px solid #BFDBFE;
+                            min-height: 250px;
+                            box-sizing: border-box;
                             border-radius: 12px;
-                            border: 1px solid #CBD5E1;
                             color: #111827;
+                            display: flex;
+                            flex-direction: column;
+                            justify-content: flex-start;
                         ">
-                            <p style="color: #374151; font-weight: bold;">
+                            <p style="color: #374151; font-weight: bold; font-size: 18px;">
                                 Model Confidence
                             </p>
-                            <h2 style="color: #0F766E;">
+                            <h2 style="color: #0F766E; font-size: 36px; margin: 12px 0;">
                                 {result["confidence"]:.2f}%
                             </h2>
                         </div>
@@ -484,6 +517,7 @@ elif st.session_state.current_page == "analysis":
                 except Exception as e:
                     st.error(f"Prediction Error: {e}")
 
+            
             else:
                 st.info(
                     f"{selected_model} integration is coming soon!"
@@ -576,9 +610,15 @@ elif st.session_state.current_page == "analysis":
             unsafe_allow_html=True
         )
 
-        st.write(
-            "Compare the predictions of all available Deep Learning models."
-        )
+        st.markdown("""
+            <p style="
+                color: #123B56;
+                font-size: 17px;
+                font-weight: 500;
+            ">
+                Compare the predictions of all available Deep Learning models.
+            </p>
+            """, unsafe_allow_html=True)
 
         models = [
             "Custom CNN",

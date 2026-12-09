@@ -1,4 +1,5 @@
-
+import tensorflow as tf
+import numpy as np
 import torch
 import torch.nn as nn
 from torchvision import transforms
@@ -122,8 +123,120 @@ def predict_image(image, model, label_map, checkpoint, device):
         predicted_label, predicted_label
     )
 
+    details = CLASS_DETAILS[predicted_label]
+
     return {
         "predicted_class": predicted_label,
-        "predicted_name": predicted_name,
+        "predicted_name": details["name"],
+        "predicted_name_ar": details["arabic"],
         "confidence": confidence
+    }
+
+
+# ==========================================
+# TensorFlow Models: MobileNetV2 & DenseNet121
+# ==========================================
+
+CLASS_NAMES = {
+    0: "akiec",
+    1: "bcc",
+    2: "bkl",
+    3: "df",
+    4: "mel",
+    5: "nv",
+    6: "vasc"
+}
+
+CLASS_DETAILS = {
+    "akiec": {
+        "name": "Actinic Keratoses",
+        "arabic": "التقرّنات السفعيّة"
+    },
+    "bcc": {
+        "name": "Basal Cell Carcinoma",
+        "arabic": "سرطان الخلايا القاعدية"
+    },
+    "bkl": {
+        "name": "Benign Keratosis-like Lesions",
+        "arabic": "آفات جلدية شبيهة بالتقرّن الحميد"
+    },
+    "df": {
+        "name": "Dermatofibroma",
+        "arabic": "الورم الليفي الجلدي"
+    },
+    "mel": {
+        "name": "Melanoma",
+        "arabic": "الميلانوما"
+    },
+    "nv": {
+        "name": "Melanocytic Nevi",
+        "arabic": "الشامات الصبغية"
+    },
+    "vasc": {
+        "name": "Vascular Lesions",
+        "arabic": "الآفات الوعائية"
+    }
+}
+
+
+def load_tensorflow_models():
+    """Load the trained MobileNetV2 and DenseNet121 models."""
+
+    project_dir = Path(__file__).resolve().parents[1]
+    models_dir = project_dir / "models"
+
+    mobilenet_path = models_dir / "mobilenet_v2_full_best.keras"
+    densenet_path = models_dir / "densenet121_full_best_fixed.keras"
+
+    mobilenet_model = tf.keras.models.load_model(mobilenet_path)
+    densenet_model = tf.keras.models.load_model(densenet_path)
+
+    return mobilenet_model, densenet_model
+
+
+def predict_tensorflow_image(image, model, model_name):
+    """
+    Predict a skin lesion image using MobileNetV2 or DenseNet121.
+    Uses the official preprocessing function of each architecture.
+    """
+
+    image = image.convert("RGB")
+
+    # Resize image to the training input size
+    image_array = np.array(image, dtype=np.float32)
+    image_tensor = tf.convert_to_tensor(image_array)
+    image_tensor = tf.image.resize(image_tensor, (224, 224))
+
+    # Apply model-specific preprocessing
+    if model_name == "MobileNetV2":
+        image_tensor = tf.keras.applications.mobilenet_v2.preprocess_input(
+            image_tensor
+        )
+
+    elif model_name == "DenseNet121":
+        image_tensor = tf.keras.applications.densenet.preprocess_input(
+            image_tensor
+        )
+
+    else:
+        raise ValueError(f"Unsupported model: {model_name}")
+
+    # Add batch dimension
+    image_tensor = tf.expand_dims(image_tensor, axis=0)
+
+    # Predict
+    probabilities = model.predict(image_tensor, verbose=0)[0]
+
+    predicted_id = int(np.argmax(probabilities))
+    predicted_class = CLASS_NAMES[predicted_id]
+
+    
+    details = CLASS_DETAILS[predicted_class]
+
+    return {
+        "predicted_class": predicted_class,
+        "predicted_name": details["name"],
+        "predicted_name_ar": details["arabic"],
+        "confidence": float(probabilities[predicted_id] * 100),
+        "probabilities": probabilities.tolist()
     }
