@@ -125,17 +125,20 @@ def predict_image(image, model, label_map, checkpoint, device):
 
     details = CLASS_DETAILS[predicted_label]
 
+    
     return {
         "predicted_class": predicted_label,
         "predicted_name": details["name"],
         "predicted_name_ar": details["arabic"],
-        "confidence": confidence
+        "confidence": confidence,
+        "probabilities": probabilities[0].cpu().numpy().tolist()
     }
 
 
-# ==========================================
-# TensorFlow Models: MobileNetV2 & DenseNet121
-# ==========================================
+
+# ======================================================
+# TensorFlow Models: MobileNetV2 & DenseNet121 & VGG16
+# ======================================================
 
 CLASS_NAMES = {
     0: "akiec",
@@ -179,24 +182,51 @@ CLASS_DETAILS = {
 }
 
 
+
 def load_tensorflow_models():
-    """Load the trained MobileNetV2 and DenseNet121 models."""
+    """Load the trained VGG16, MobileNetV2 and DenseNet121 models."""
 
     project_dir = Path(__file__).resolve().parents[1]
     models_dir = project_dir / "models"
 
+    vgg16_path = models_dir / "vgg16_scratch.keras"
     mobilenet_path = models_dir / "mobilenet_v2_full_best.keras"
     densenet_path = models_dir / "densenet121_full_best_fixed.keras"
+    resnet50_path = models_dir / "resnet50_scratch.keras"
 
-    mobilenet_model = tf.keras.models.load_model(mobilenet_path)
-    densenet_model = tf.keras.models.load_model(densenet_path)
+    vgg16_model = tf.keras.models.load_model(vgg16_path, compile=False)
+    mobilenet_model = tf.keras.models.load_model(mobilenet_path, compile=False)
+    densenet_model = tf.keras.models.load_model(densenet_path, compile=False)
+    resnet50_model = tf.keras.models.load_model(resnet50_path, compile=False)
 
-    return mobilenet_model, densenet_model
+    return vgg16_model, mobilenet_model, densenet_model, resnet50_model
+
+
+def load_tensorflow_model(model_name):
+    """Load only the selected TensorFlow model."""
+
+    project_dir = Path(__file__).resolve().parents[1]
+    models_dir = project_dir / "models"
+
+    model_paths = {
+        "VGG16": models_dir / "vgg16_scratch.keras",
+        "ResNet50": models_dir / "resnet50_scratch.keras",
+        "MobileNetV2": models_dir / "mobilenet_v2_full_best.keras",
+        "DenseNet121": models_dir / "densenet121_full_best_fixed.keras"
+    }
+
+    if model_name not in model_paths:
+        raise ValueError(f"Unsupported model: {model_name}")
+
+    return tf.keras.models.load_model(
+        model_paths[model_name],
+        compile=False
+    )
 
 
 def predict_tensorflow_image(image, model, model_name):
     """
-    Predict a skin lesion image using MobileNetV2 or DenseNet121.
+    Predict a skin lesion image using one of the supported deep learning models.
     Uses the official preprocessing function of each architecture.
     """
 
@@ -208,7 +238,17 @@ def predict_tensorflow_image(image, model, model_name):
     image_tensor = tf.image.resize(image_tensor, (224, 224))
 
     # Apply model-specific preprocessing
-    if model_name == "MobileNetV2":
+    if model_name == "VGG16":
+        image_tensor = tf.keras.applications.vgg16.preprocess_input(
+            image_tensor
+        )
+
+    elif model_name == "ResNet50":
+        image_tensor = tf.keras.applications.resnet50.preprocess_input(
+            image_tensor
+        )
+
+    elif model_name == "MobileNetV2":
         image_tensor = tf.keras.applications.mobilenet_v2.preprocess_input(
             image_tensor
         )
@@ -230,7 +270,6 @@ def predict_tensorflow_image(image, model, model_name):
     predicted_id = int(np.argmax(probabilities))
     predicted_class = CLASS_NAMES[predicted_id]
 
-    
     details = CLASS_DETAILS[predicted_class]
 
     return {

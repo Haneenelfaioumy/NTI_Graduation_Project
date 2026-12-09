@@ -37,6 +37,12 @@ densenet = tf.keras.models.load_model(
     PROJECT_DIR / "models" / "densenet121_full_best_fixed.keras"
 )
 
+# Load VGG16
+vgg16 = tf.keras.models.load_model(
+    PROJECT_DIR / "models" / "vgg16_scratch.keras",
+    compile=False
+)
+
 # Official class mapping
 ID_TO_LABEL = {
     0: "akiec",
@@ -64,12 +70,22 @@ dense_array = tf.keras.applications.densenet.preprocess_input(
 )
 dense_array = np.expand_dims(dense_array, axis=0)
 
+# VGG16 preprocessing
+vgg_image = image.resize((224, 224))
+vgg_array = np.array(vgg_image, dtype=np.float32)
+vgg_array = tf.keras.applications.vgg16.preprocess_input(
+    vgg_array
+)
+vgg_array = np.expand_dims(vgg_array, axis=0)
+
 # Predict
 mobile_probs = mobilenet.predict(mobile_array, verbose=0)[0]
 dense_probs = densenet.predict(dense_array, verbose=0)[0]
+vgg_probs = vgg16.predict(vgg_array, verbose=0)[0]
 
 # Display results
 for model_name, probabilities in [
+    ("VGG16", vgg_probs),
     ("MobileNetV2", mobile_probs),
     ("DenseNet121", dense_probs)
 ]:
@@ -87,4 +103,4 @@ for model_name, probabilities in [
             f"{probability * 100:.2f}%"
         )
 
-print("\nBoth models tested successfully!")
+print("\nAll three models tested successfully!")

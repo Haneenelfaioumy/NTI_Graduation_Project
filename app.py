@@ -1,8 +1,11 @@
 import streamlit as st
+import plotly.express as px
+import pandas as pd
 from utils.predict import (
     load_model,
     predict_image,
     load_tensorflow_models,
+    load_tensorflow_model,
     predict_tensorflow_image
 )
 from PIL import Image
@@ -28,9 +31,8 @@ custom_model, custom_label_map, custom_checkpoint, custom_device = get_custom_cn
 
 # Load TensorFlow Models
 @st.cache_resource
-def get_tensorflow_models():
-    mobilenet, densenet = load_tensorflow_models()
-    return mobilenet, densenet
+def get_tensorflow_model(model_name):
+    return load_tensorflow_model(model_name)
 
 
 # Custom CSS
@@ -397,7 +399,7 @@ elif st.session_state.current_page == "analysis":
             if uploaded_file is None:
                 st.warning("Please upload an image first.")
 
-            elif selected_model in ["Custom CNN", "MobileNetV2", "DenseNet121"]:
+            elif selected_model in ["Custom CNN", "VGG16", "ResNet50", "MobileNetV2", "DenseNet121"]:
 
                 try:
                     # Read the uploaded image
@@ -416,20 +418,10 @@ elif st.session_state.current_page == "analysis":
                             custom_checkpoint,
                             custom_device
                         )
-
                     else:
-                        mobilenet, densenet = get_tensorflow_models()
+                        model = get_tensorflow_model(selected_model)
+                        result = predict_tensorflow_image(image, model, selected_model)
 
-                        if selected_model == "MobileNetV2":
-                            model = mobilenet
-                        else:
-                            model = densenet
-
-                        result = predict_tensorflow_image(
-                            image,
-                            model,
-                            selected_model
-                        )
                     # Store prediction results in session state
                     st.session_state["prediction_result"] = result
                     st.session_state["selected_model"] = selected_model
@@ -607,7 +599,9 @@ elif st.session_state.current_page == "analysis":
             with col3:
                 st.info(f"Selected Model: {selected_model}")
 
+    
     elif analysis_mode == "Compare All Models":
+
         st.markdown(
             "<h2 style='color:#164e63;'>📊 Model Comparison</h2>",
             unsafe_allow_html=True
@@ -623,45 +617,228 @@ elif st.session_state.current_page == "analysis":
             </p>
             """, unsafe_allow_html=True)
 
-        models = [
+        # Available models
+        available_models = [
             "Custom CNN",
             "VGG16",
             "ResNet50",
             "MobileNetV2",
-            "DenseNet121",
+            "DenseNet121"
+        ]
+
+        # Models that are not integrated yet
+        coming_soon_models = [ 
             "EfficientNetB0",
             "InceptionV3"
         ]
 
-        for model in models:
+        # Display available models
+        for model_name in available_models:
             st.markdown(
                 f"""
                 <div style="
                     background:white;
-                    padding:15px;
+                    padding:12px;
                     border-radius:12px;
-                    margin-bottom:10px;
+                    margin-bottom:8px;
                     border:1px solid #D1E5EA;
                 ">
-                    <h4 style="color:#123B56;">🤖 {model}</h4>
-                    <p style="color:#475569;">
-                        Waiting for trained model integration...
-                    </p>
+                    <h4 style="color:#123B56;">🤖 {model_name}</h4>
+                    <p style="color:#16A34A;">✓ Integrated and Ready</p>
                 </div>
                 """,
                 unsafe_allow_html=True
             )
 
+        # Display models coming soon
+        for model_name in coming_soon_models:
+            st.markdown(
+                f"""
+                <div style="
+                    background:#F8FAFC;
+                    padding:12px;
+                    border-radius:12px;
+                    margin-bottom:8px;
+                    border:1px solid #D1E5EA;
+                ">
+                    <h4 style="color:#123B56;">🤖 {model_name}</h4>
+                    <p style="color:#64748B;">Coming Soon...</p>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+        # Compare button
         if st.button("🔍 Compare Models", use_container_width=True):
+
             if uploaded_file is None:
                 st.warning("Please upload an image first.")
 
             else:
-                st.info(
-                    "🚧 Model comparison is currently under development. "
-                    "All seven trained models will be available here "
-                    "once their integration is completed."
+                image = Image.open(uploaded_file).convert("RGB")
+
+                comparison_results = {}
+
+            # Run predictions
+            status_message = st.empty()
+            status_message.markdown("""
+                <p style="
+                    color: #164e63;
+                    font-size: 17px;
+                    font-weight: 600;
+                    background-color: #E0F2F1;
+                    padding: 12px;
+                    border-radius: 8px;
+                ">
+                    🔬 Running predictions using all available models...
+                    Please wait while DermaAI analyzes your image.
+                </p>
+                """, unsafe_allow_html=True)
+
+            with st.spinner("Please wait..."):
+
+                for model_name in available_models:
+
+                    try:
+                        if model_name == "Custom CNN":
+
+                            result = predict_image(
+                                image,
+                                custom_model,
+                                custom_label_map,
+                                custom_checkpoint,
+                                custom_device
+                            )
+
+                        else:
+                            model = get_tensorflow_model(model_name)
+
+                            result = predict_tensorflow_image(
+                                image,
+                                model,
+                                model_name
+                            )
+
+                        comparison_results[model_name] = result
+
+                    except Exception as e:
+                        st.error(
+                            f"Error running {model_name}: {str(e)}"
+                        )
+
+                status_message.empty()
+
+            # Display comparison results
+            if comparison_results:
+
+                st.markdown("---")
+                st.markdown(
+                    "<h3 style='color:#164e63;'>📈 Comparison Results</h3>",
+                    unsafe_allow_html=True
                 )
+
+                # Prepare comparison table
+                comparison_data = []
+
+                for model_name, result in comparison_results.items():
+
+                    comparison_data.append({
+                        "Model": model_name,
+                        "Predicted Class": result["predicted_class"],
+                        "Predicted Name": result["predicted_name"],
+                        "Confidence (%)": round(result["confidence"], 2)
+                    })
+
+                # Display comparison table
+                st.dataframe(
+                    comparison_data,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+
+                # Confidence Comparison Chart
+                st.markdown(
+                    "<h3 style='color:#164e63;'>📊 Confidence Comparison</h3>",
+                    unsafe_allow_html=True
+                )
+                # Prepare confidence data
+                confidence_df = pd.DataFrame(comparison_data)
+
+                # Create Plotly chart
+                fig = px.bar(
+                    confidence_df,
+                    x="Model",
+                    y="Confidence (%)",
+                    text="Confidence (%)",
+                    color_discrete_sequence=["#0F766E"],
+                    range_y=[0, 100]
+                )
+
+                fig.update_traces(
+                    texttemplate="%{text:.2f}%",
+                    textposition="outside",
+                    marker_line_width=0
+                )
+
+                fig.update_layout(
+                    height=800,
+
+                    plot_bgcolor="white",
+                    paper_bgcolor="white",
+
+                    font=dict(
+                        family="Arial",
+                        color="#000000",
+                        size=15
+                    ),
+
+                    xaxis_title=dict(
+                        text="Deep Learning Models",
+                        font=dict(color="#000000", size=16)
+                    ),
+
+                    yaxis_title=dict(
+                        text="Confidence (%)",
+                        font=dict(color="#000000", size=16)
+                    ),
+
+                    yaxis=dict(
+                        range=[0, 100],
+                        ticksuffix="%",
+                        dtick=10,
+                        showgrid=True,
+                        gridcolor="#E2E8F0",
+                        tickfont=dict(color="#000000", size=13),
+                        title_font=dict(color="#000000", size=16),
+                        showline=True,
+                        linecolor="#000000"
+                    ),
+
+                    xaxis=dict(
+                        showgrid=False,
+                        tickfont=dict(color="#000000", size=14),
+                        title_font=dict(color="#000000", size=16),
+                        showline=True,
+                        linecolor="#000000"
+                    ),
+
+                    showlegend=False,
+
+                    margin=dict(
+                        t=60,
+                        b=80,
+                        l=70,
+                        r=40
+                    )
+                )
+
+                st.plotly_chart(
+                    fig,
+                    use_container_width=True
+                )
+
+
 
 
     # Footer
