@@ -1,5 +1,30 @@
+
+# Python
 venv/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .DS_Store
+
+# Dataset
+HAM10000_images_part_1/
+HAM10000_images_part_2/
+HAM10000_metadata.csv
+hmnist_*.csv
+
+# Test Images
+test_images/
+
+# Model Files
+models/
+*.keras
+*.h5
+*.pth
+*.pt
+
+# Environment
+.env
+
+# Allow InceptionV3 model
+!models/
+!models/inception_v3_final.keras
