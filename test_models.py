@@ -1,106 +1,53 @@
 
+import pytest
 import tensorflow as tf
-import numpy as np
-from pathlib import Path
-from PIL import Image
+import torch
 
-# Project paths
-PROJECT_DIR = Path(__file__).resolve().parent
+from utils.predict import (
+    load_tensorflow_model,
+    load_model
+)
 
-IMAGE_DIRS = [
-    PROJECT_DIR / "HAM10000_images_part_1",
-    PROJECT_DIR / "HAM10000_images_part_2"
+
+# All supported TensorFlow models
+TENSORFLOW_MODELS = [
+    "VGG16",
+    "ResNet50",
+    "MobileNetV2",
+    "DenseNet121",
+    "EfficientNetB0",
+    "InceptionV3"
 ]
 
-# Find one real HAM10000 image
-image_paths = []
 
-for folder in IMAGE_DIRS:
-    image_paths.extend(folder.glob("*.jpg"))
+# Test loading each TensorFlow model
+@pytest.mark.parametrize("model_name", TENSORFLOW_MODELS)
+def test_tensorflow_model_loading(model_name):
 
-if not image_paths:
-    raise FileNotFoundError("No HAM10000 images found!")
+    model = load_tensorflow_model(model_name)
 
-image_path = image_paths[0]
+    assert model is not None
+    assert isinstance(model, tf.keras.Model)
 
-print("Test image:", image_path.name)
+    # Check output has 7 classes
+    assert model.output_shape[-1] == 7
 
-# Load the same image for both models
-image = Image.open(image_path).convert("RGB")
+    print(f"\n{model_name} loaded successfully!")
+    print("Input shape:", model.input_shape)
+    print("Output shape:", model.output_shape)
 
-# Load models
-mobilenet = tf.keras.models.load_model(
-    PROJECT_DIR / "models" / "mobilenet_v2_full_best.keras"
-)
 
-densenet = tf.keras.models.load_model(
-    PROJECT_DIR / "models" / "densenet121_full_best_fixed.keras"
-)
+# Test Custom CNN loading
+def test_custom_cnn_loading():
 
-# Load VGG16
-vgg16 = tf.keras.models.load_model(
-    PROJECT_DIR / "models" / "vgg16_scratch.keras",
-    compile=False
-)
+    model, label_map, checkpoint, device = load_model()
 
-# Official class mapping
-ID_TO_LABEL = {
-    0: "akiec",
-    1: "bcc",
-    2: "bkl",
-    3: "df",
-    4: "mel",
-    5: "nv",
-    6: "vasc"
-}
+    assert model is not None
+    assert isinstance(model, torch.nn.Module)
 
-# MobileNetV2 preprocessing
-mobile_image = image.resize((224, 224))
-mobile_array = np.array(mobile_image, dtype=np.float32)
-mobile_array = tf.keras.applications.mobilenet_v2.preprocess_input(
-    mobile_array
-)
-mobile_array = np.expand_dims(mobile_array, axis=0)
+    assert len(label_map["label_to_id"]) == 7
+    assert model.training is False
 
-# DenseNet121 preprocessing
-dense_image = image.resize((224, 224))
-dense_array = np.array(dense_image, dtype=np.float32)
-dense_array = tf.keras.applications.densenet.preprocess_input(
-    dense_array
-)
-dense_array = np.expand_dims(dense_array, axis=0)
-
-# VGG16 preprocessing
-vgg_image = image.resize((224, 224))
-vgg_array = np.array(vgg_image, dtype=np.float32)
-vgg_array = tf.keras.applications.vgg16.preprocess_input(
-    vgg_array
-)
-vgg_array = np.expand_dims(vgg_array, axis=0)
-
-# Predict
-mobile_probs = mobilenet.predict(mobile_array, verbose=0)[0]
-dense_probs = densenet.predict(dense_array, verbose=0)[0]
-vgg_probs = vgg16.predict(vgg_array, verbose=0)[0]
-
-# Display results
-for model_name, probabilities in [
-    ("VGG16", vgg_probs),
-    ("MobileNetV2", mobile_probs),
-    ("DenseNet121", dense_probs)
-]:
-    predicted_id = int(np.argmax(probabilities))
-
-    print(f"\n{model_name}")
-    print("Predicted class:", ID_TO_LABEL[predicted_id])
-    print("Confidence:", f"{probabilities[predicted_id] * 100:.2f}%")
-    print("Probability sum:", f"{probabilities.sum():.4f}")
-
-    print("All class probabilities:")
-    for class_id, probability in enumerate(probabilities):
-        print(
-            f"{ID_TO_LABEL[class_id]}: "
-            f"{probability * 100:.2f}%"
-        )
-
-print("\nAll three models tested successfully!")
+    print("\nCustom CNN loaded successfully!")
+    print("Device:", device)
+    print("Number of classes:", len(label_map["label_to_id"]))

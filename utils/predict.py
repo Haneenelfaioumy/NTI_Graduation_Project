@@ -5,7 +5,7 @@ import torch.nn as nn
 from torchvision import transforms
 from PIL import Image
 from pathlib import Path
-
+from preprocessing.data_pipeline import MODEL_CONFIG
 
 # Define the Custom CNN Architecture
 class SkinCancerCNN(nn.Module):
@@ -136,9 +136,9 @@ def predict_image(image, model, label_map, checkpoint, device):
 
 
 
-# ======================================================
-# TensorFlow Models: MobileNetV2 & DenseNet121 & VGG16
-# ======================================================
+# ===============================================================================================
+# TensorFlow Models: MobileNetV2 & DenseNet121 & VGG16 & ResNet50 & EfficientNetB0 & InceptionV3
+# ===============================================================================================
 
 CLASS_NAMES = {
     0: "akiec",
@@ -194,14 +194,16 @@ def load_tensorflow_models():
     densenet_path = models_dir / "densenet121_full_best_fixed.keras"
     resnet50_path = models_dir / "resnet50_scratch.keras"
     efficientnet_path = models_dir / "efficientnet_b0_final.keras"
+    inceptionv3_path = models_dir / "inception_v3_final.keras"
 
     vgg16_model = tf.keras.models.load_model(vgg16_path, compile=False)
     mobilenet_model = tf.keras.models.load_model(mobilenet_path, compile=False)
     densenet_model = tf.keras.models.load_model(densenet_path, compile=False)
     resnet50_model = tf.keras.models.load_model(resnet50_path, compile=False)
     efficientnet_model = tf.keras.models.load_model(efficientnet_path, compile=False)
+    inceptionv3_model = tf.keras.models.load_model(inceptionv3_path, compile=False)
 
-    return vgg16_model, mobilenet_model, densenet_model, resnet50_model, efficientnet_model
+    return vgg16_model, mobilenet_model, densenet_model, resnet50_model, efficientnet_model, inceptionv3_model
 
 
 def load_tensorflow_model(model_name):
@@ -216,6 +218,7 @@ def load_tensorflow_model(model_name):
         "MobileNetV2": models_dir / "mobilenet_v2_full_best.keras",
         "DenseNet121": models_dir / "densenet121_full_best_fixed.keras",
         "EfficientNetB0": models_dir / "efficientnet_b0_final.keras",
+        "InceptionV3": models_dir / "inception_v3_final.keras",
     }
 
     if model_name not in model_paths:
@@ -238,36 +241,25 @@ def predict_tensorflow_image(image, model, model_name):
     # Resize image to the training input size
     image_array = np.array(image, dtype=np.float32)
     image_tensor = tf.convert_to_tensor(image_array)
-    image_tensor = tf.image.resize(image_tensor, (224, 224))
+    model_key = {
+        "VGG16": "vgg16",
+        "ResNet50": "resnet50",
+        "MobileNetV2": "mobilenet_v2",
+        "DenseNet121": "densenet121",
+        "EfficientNetB0": "efficientnet_b0",
+        "InceptionV3": "inception_v3"
+    }[model_name]
+
+    img_size, preprocess = MODEL_CONFIG[model_key]
+
+    image_tensor = tf.image.resize(
+        image_tensor,
+        (img_size, img_size)
+    )
 
     # Apply model-specific preprocessing
-    if model_name == "VGG16":
-        image_tensor = tf.keras.applications.vgg16.preprocess_input(
-            image_tensor
-        )
-
-    elif model_name == "ResNet50":
-        image_tensor = tf.keras.applications.resnet50.preprocess_input(
-            image_tensor
-        )
-
-    elif model_name == "MobileNetV2":
-        image_tensor = tf.keras.applications.mobilenet_v2.preprocess_input(
-            image_tensor
-        )
-
-    elif model_name == "DenseNet121":
-        image_tensor = tf.keras.applications.densenet.preprocess_input(
-            image_tensor
-        )
-
-    elif model_name == "EfficientNetB0":
-        image_tensor = tf.keras.applications.efficientnet.preprocess_input(
-            image_tensor
-        )
-
-    else:
-        raise ValueError(f"Unsupported model: {model_name}")
+    # Apply shared pipeline preprocessing
+    image_tensor = preprocess(image_tensor)
 
     # Add batch dimension
     image_tensor = tf.expand_dims(image_tensor, axis=0)

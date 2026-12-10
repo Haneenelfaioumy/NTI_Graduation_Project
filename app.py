@@ -405,7 +405,8 @@ elif st.session_state.current_page == "analysis":
                 "ResNet50",
                 "MobileNetV2",
                 "DenseNet121",
-                "EfficientNetB0"
+                "EfficientNetB0",
+                "InceptionV3"
             ]:
 
                 try:
@@ -631,13 +632,12 @@ elif st.session_state.current_page == "analysis":
             "ResNet50",
             "MobileNetV2",
             "DenseNet121",
-            "EfficientNetB0"
+            "EfficientNetB0",
+            "InceptionV3"
         ]
 
         # Models that are not integrated yet
-        coming_soon_models = [ 
-            "InceptionV3"
-        ]
+        coming_soon_models = []
 
         # Display available models
         for model_name in available_models:
@@ -779,7 +779,7 @@ elif st.session_state.current_page == "analysis":
                     y="Confidence (%)",
                     text="Confidence (%)",
                     color_discrete_sequence=["#0F766E"],
-                    range_y=[0, 100]
+                    range_y=[0, 115]
                 )
 
                 fig.update_traces(
@@ -811,7 +811,7 @@ elif st.session_state.current_page == "analysis":
                     ),
 
                     yaxis=dict(
-                        range=[0, 100],
+                        range=[0, 115],
                         ticksuffix="%",
                         dtick=10,
                         showgrid=True,

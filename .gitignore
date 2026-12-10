@@ -24,3 +24,7 @@ models/
 
 # Environment
 .env
+
+# Allow InceptionV3 model
+!models/
+!models/inception_v3_final.keras
