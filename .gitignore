@@ -15,6 +15,9 @@ hmnist_*.csv
 # Test Images
 test_images/
 
+# Environment
+.env
+
 # Model Files
 models/
 *.keras
@@ -22,9 +25,12 @@ models/
 *.pth
 *.pt
 
-# Environment
-.env
-
-# Allow InceptionV3 model
+# Allow required project models
 !models/
+!models/custom_cnn.pth
+!models/densenet121_full_best_fixed.keras
+!models/mobilenet_v2_full_best.keras
+!models/efficientnet_b0_final.keras
+!models/resnet50_scratch.keras
+!models/vgg16_scratch.keras
 !models/inception_v3_final.keras

@@ -1,1 +1,7 @@
 models/inception_v3_final.keras filter=lfs diff=lfs merge=lfs -text
+models/custom_cnn.pth filter=lfs diff=lfs merge=lfs -text
+models/densenet121_full_best_fixed.keras filter=lfs diff=lfs merge=lfs -text
+models/mobilenet_v2_full_best.keras filter=lfs diff=lfs merge=lfs -text
+models/efficientnet_b0_final.keras filter=lfs diff=lfs merge=lfs -text
+models/resnet50_scratch.keras filter=lfs diff=lfs merge=lfs -text
+models/vgg16_scratch.keras filter=lfs diff=lfs merge=lfs -text
